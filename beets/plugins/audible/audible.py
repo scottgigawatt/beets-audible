@@ -7,8 +7,9 @@ import yaml
 
 from beets import importer, util
 from beets.autotag.hooks import AlbumInfo, TrackInfo
+from beets.autotag.distance import Distance
 from beets.dbcore import types
-from beets.plugins import BeetsPlugin, get_distance
+from beets.plugins import BeetsPlugin
 import mediafile
 from natsort import os_sorted
 
@@ -31,10 +32,10 @@ class Audible(BeetsPlugin):
 
         self.register_listener('write', self.on_write)
         self.register_listener('import_task_files', self.on_import_task_files)
-        
+
         if self.config['fetch_art']:
             self.import_stages = [self.fetch_art]
-        
+
         # see https://github.com/beetbox/mediafile/blob/master/mediafile.py
         album_sort = mediafile.MediaField(
             mediafile.MP3StorageStyle(u'TSOA'),
@@ -68,19 +69,10 @@ class Audible(BeetsPlugin):
         self.add_media_field('subtitle', subtitle)
 
     def album_distance(self, items, album_info, mapping):
-        dist =  get_distance(
-            data_source=self.data_source,
-            info=album_info,
-            config=self.config
-        )
-        return dist
+        return Distance()
 
     def track_distance(self, item, track_info):
-        return get_distance(
-            data_source=self.data_source,
-            info=track_info,
-            config=self.config
-        )
+        return Distance()
 
     def candidates(self, items, artist, album, va_likely, extra_tags=None):
         """Returns a list of AlbumInfo objects for Audible search results
@@ -107,14 +99,14 @@ class Audible(BeetsPlugin):
                 query = album
             else:
                 query = f'{album} {artist}'
-        
+
         # Strip medium information from query, Things like "CD1" and "disk 1"
         # can also negate an otherwise positive result.
         query = re.sub(r'(?i)\b(CD|disc)\s*\d+', '', query)
         # Strip "(unabridged)" or "(abridged)"
         abridged_indicator = r'(?i)\((unabridged|abridged)\)'
         query = re.sub(abridged_indicator, '', query)
-        
+
         self._log.debug(f"Searching Audible for {query}")
         albums = self.get_albums(query)
         for a in albums:
@@ -126,7 +118,7 @@ class Audible(BeetsPlugin):
             normalized_book_title = " ".join(normalized_book_title.split())
             normalized_album_name = re.sub(abridged_indicator, '', album.strip().lower())
             normalized_album_name = re.sub(punctuation, '', normalized_album_name)
-            
+
             normalized_album_name = " ".join(normalized_album_name.split())
             self._log.debug(f"Matching album name {normalized_album_name} with book title {normalized_book_title}")
             # account for different length strings
@@ -136,13 +128,13 @@ class Audible(BeetsPlugin):
             # As a workaround, return the same number of tracks as the number of files.
             # This white lie is a workaround but works extraordinarily well
             if self.config['match_chapters'] and is_likely_match and is_chapterized and not is_chapter_data_accurate:
-                # Logging this for now because this situation 
+                # Logging this for now because this situation
                 # is technically possible (based on the API) but unsure how often it happens
                 self._log.warn(f"Chapter data for {a.album} could be inaccurate.")
-            
+
             if is_likely_match and not (is_chapterized and self.config['match_chapters']):
                 self._log.debug(f"Attempting to match book: album {album} with {len(items)} files to book {a.album} with {len(a.tracks)} chapters.")
-                
+
                 common_track_attributes = dict(a.tracks[0])
                 del common_track_attributes['index']
                 del common_track_attributes['length']
@@ -161,7 +153,7 @@ class Audible(BeetsPlugin):
                     for i, item in enumerate(naturally_sorted_items)
                 ]
         return albums
-    
+
     def getAlbumFromYamlMetadata(self, data, items):
         """Returns an `AlbumInfo` object by populating it with details from metadata.yml
         """
@@ -181,7 +173,7 @@ class Audible(BeetsPlugin):
             album_sort = f"{title} - {subtitle}"
         else:
             album_sort = title
-        
+
         authors = ', '.join(data['authors'])
         narrators = ', '.join(data['narrators'])
         authors_and_narrators = ', '.join([authors, narrators])
@@ -199,9 +191,9 @@ class Audible(BeetsPlugin):
         # populate tracks by using some of the info from the files being imported
         tracks = [
             TrackInfo(
-                **common_attributes, track_id=None, artist=authors_and_narrators, 
+                **common_attributes, track_id=None, artist=authors_and_narrators,
                 index=i+1, length=item.length, title=item.title,
-            )    
+            )
             for i, item in enumerate(naturally_sorted_items)
         ]
 
@@ -231,7 +223,7 @@ class Audible(BeetsPlugin):
             # TODO: handle errors properly and distinguish between general errors and 404s
             self._log.debug(f"Exception while getting book {asin}")
             return None
-    
+
     def get_albums(self, query):
         """Returns a list of AlbumInfo objects for an Audible search query.
         """
@@ -241,7 +233,7 @@ class Audible(BeetsPlugin):
             self._log.warn("Could not connect to Audible API while searching for {0!r}",
                             query, exc_info=True)
             return []
-        
+
         try:
             products = results["products"]
             today = datetime.datetime.now().strftime("%Y-%m-%d")
@@ -251,25 +243,25 @@ class Audible(BeetsPlugin):
             if len(products_without_unreleased_entries) < len(products):
                 # see https://github.com/laxamentumtech/audnexus/issues/239
                 self._log.info(f"Excluded {len(products) - len(products_without_unreleased_entries)} books which have not been released from consideration.")
-            
+
             return [self.get_album_info(p["asin"]) for p in products_without_unreleased_entries]
         except Exception as e:
             self._log.warn("Error while fetching book information from Audnex",
                             exc_info=True)
             return []
-        
+
     def get_album_info(self, asin):
         """Returns an AlbumInfo object for a book given its asin.
         """
         (book, chapters) = get_book_info(asin)
-        
+
         title = book.title
         subtitle = book.subtitle
-        
+
         release_date = book.release_date
         series = book.series
         album = title
-        
+
         if series:
             series_name = series.name
             series_position = series.position
@@ -283,12 +275,12 @@ class Audible(BeetsPlugin):
             album_sort = f"{title} - {subtitle}"
         else:
             album_sort = title
-        
+
         if not series:
             series_name = None
             series_position = None
             content_group_description = None
-        
+
         authors = ', '.join([a.name for a in book.authors])
         narrators = ', '.join([n.name for n in book.narrators])
         authors_and_narrators = ', '.join([authors, narrators])
@@ -328,7 +320,7 @@ class Audible(BeetsPlugin):
             is_chapter_data_accurate=is_chapter_data_accurate,
             language=book.language, label=book.publisher, **common_attributes
         )
-    
+
     def on_write(self, item, path, tags):
         tags["itunes_media_type"] = "Audiobook"
         # Strip unwanted tags that Beets automatically adds
@@ -338,13 +330,13 @@ class Audible(BeetsPlugin):
 
     def fetch_art(self, session, task):
         # Only fetch art for albums
-        if task.is_album:  
+        if task.is_album:
             if task.album.artpath and os.path.isfile(task.album.artpath):
                 # Album already has art (probably a re-import); skip it.
                 return
-            
-            if not task.choice_flag in (importer.action.APPLY,
-                                      importer.action.RETAG):
+
+            if not task.choice_flag in (importer.Action.APPLY,
+                                        importer.Action.RETAG):
                 return
 
             cover_url = self.cover_art_urls.get(task.album.asin)
@@ -353,13 +345,13 @@ class Audible(BeetsPlugin):
             if not cover_url:
                 self._log.debug(f"No cover art found for {title} by {author}.")
                 return
-            
+
             try:
                 cover_path = self.fetch_image(cover_url)
                 self.cover_art[task] = cover_path
             except Exception as e:
                 self._log.warn(f"Error while downloading cover art for {title} by {author} from {cover_url}: {e}")
-    
+
     def fetch_image(self, url):
         """Downloads an image from a URL and returns a path to the downloaded image.
         """
@@ -377,21 +369,20 @@ class Audible(BeetsPlugin):
             cover_path = self.cover_art.pop(task)
             task.album.set_art(cover_path, True)
             task.album.store()
-    
+
     def write_book_description_and_narrator(self, items):
         """Write description.txt, reader.txt and cover art
         """
         if len(items) == 0:
             return
-        
+
         item = items[0]
         destination = os.path.dirname(item.path)
-        
+
         description = item.comments
         with open(os.path.join(destination, b'desc.txt'), 'w') as f:
             f.write(description)
-        
+
         narrator = item.composer
         with open(os.path.join(destination, b'reader.txt'), 'w') as f:
             f.write(narrator)
-        

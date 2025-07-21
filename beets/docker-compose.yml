@@ -1,6 +1,7 @@
 services:
   beets:
-    image: lscr.io/linuxserver/beets:latest
+    image: lscr.io/linuxserver/beets:nightly
+    #image: lscr.io/linuxserver/beets:latest
     container_name: beets
     environment:
       # Update as needed
@@ -13,5 +14,6 @@ services:
       - ./scripts:/config/custom-cont-init.d
       - /Users/edward/Downloads/FakeLib:/audiobooks
       # - /Volumes/audiobooks/edward:/audiobooks
+      # - /Users/edward/Downloads/__pinto:/untagged
       - /Users/edward/Downloads/___untagged:/untagged
     restart: unless-stopped

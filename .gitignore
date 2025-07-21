@@ -1,1 +1,6 @@
 __pycache__
+.DS_Store
+*.log
+beets/config/beets.sh
+beets/config/library.db
+beets/config/state.pickle
