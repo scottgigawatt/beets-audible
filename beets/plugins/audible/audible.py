@@ -23,7 +23,7 @@ class Audible(BeetsPlugin):
         self.config.add({
             'fetch_art': True,
             'match_chapters': True,
-            'source_weight': 0.0,
+            'data_source_mismatch_penalty': 0.0,
         })
         # Mapping of asin to cover art urls
         self.cover_art_urls = {}
@@ -66,7 +66,20 @@ class Audible(BeetsPlugin):
             mediafile.MP3StorageStyle(u'TIT3'),
             mediafile.StorageStyle(u'TIT3')
         )
-        self.add_media_field('subtitle', subtitle)
+        self._add_media_field_if_missing('subtitle', subtitle)
+
+    def _add_media_field_if_missing(self, name, descriptor):
+        """Register a media field unless the installed mediafile already has it."""
+        try:
+            self.add_media_field(name, descriptor)
+        except ValueError as exc:
+            if f'property "{name}" already exists on MediaFile' in str(exc):
+                return
+            raise
+
+    @property
+    def data_source_mismatch_penalty(self):
+        return self.config['data_source_mismatch_penalty'].as_number()
 
     def album_distance(self, items, album_info, mapping):
         return Distance()

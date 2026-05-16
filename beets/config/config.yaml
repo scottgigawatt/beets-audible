@@ -1,6 +1,7 @@
 # add audible to the list of plugins
 # copyartifacts is optional but recommended if you're manually specifying metadata via metadata.yml, see the "Importing non-audible content" section
 plugins: edit fromfilename scrub audible plexupdate web
+disabled_plugins: musicbrainz
 
 directory: /audiobooks
 
@@ -21,9 +22,6 @@ paths:
 # musicbrainz:
 #   host: localhost:5123
 
-musicbrainz:
-  enabled: no
-
 pluginpath:
   - /plugins/audible # point this to the directory which contains audible.py
 
@@ -31,7 +29,7 @@ audible:
   # if the number of files in the book is the same as the number of chapters from Audible,
   # attempt to match each file to an audible chapter
   match_chapters: true
-  source_weight: 0.0 # disable the source_weight penalty
+  data_source_mismatch_penalty: 0.0 # disable the data source mismatch penalty
 
 import:
   write: yes
